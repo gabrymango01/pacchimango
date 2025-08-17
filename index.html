@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tracciamento Consegne</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 20px auto;
+      padding: 15px;
+      background: #f9f9f9;
+      color: #333;
+    }
+
+    h1 {
+      text-align: center;
+      margin-bottom: 25px;
+    }
+
+    .input-section, .resoconto-section, .buttons-section {
+      background: white;
+      border-radius: 8px;
+      padding: 20px;
+      margin-bottom: 25px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+
+    label {
+      font-weight: bold;
+      margin-top: 15px;
+      display: block;
+    }
+
+    input[type="date"],
+    input[type="number"] {
+      width: 100%;
+      padding: 10px;
+      margin-top: 5px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 16px;
+      box-sizing: border-box;
+    }
+
+    button {
+      margin-top: 20px;
+      padding: 12px 20px;
+      background: #007bff;
+      border: none;
+      border-radius: 8px;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+      transition: background-color 0.3s;
+    }
+
+    button:hover {
+      background: #0056b3;
+    }
+
+    .mese-box {
+      border-left: 6px solid #007bff;
+      background: #e6f0ff;
+      padding: 15px 20px;
+      margin-bottom: 25px;
+      border-radius: 6px;
+    }
+
+    .mese-box h2 {
+      margin-top: 0;
+      color: #0056b3;
+    }
+
+    .mese-box ul {
+      margin: 10px 0 0 20px;
+      padding-left: 0;
+      list-style-type: disc;
+    }
+
+    .mese-box ul li {
+      margin-bottom: 6px;
+    }
+
+    .totali {
+      font-weight: bold;
+      margin-top: 10px;
+    }
+
+    .buttons-section {
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>📦 Tracciamento Consegne</h1>
+
+  <section class="input-section">
+    <label for="data">Data:</label>
+    <input type="date" id="data" />
+
+    <label for="pacchi">Pacchi consegnati:</label>
+    <input type="number" id="pacchi" min="0" />
+
+    <button onclick="aggiungiConsegna()">Aggiungi Consegna</button>
+  </section>
+
+  <section class="resoconto-section">
+    <h2>Resoconto Mensile</h2>
+    <div id="resoconto"></div>
+  </section>
+
+  <section class="buttons-section">
+    <button onclick="salvaDati()">💾 Salva dati</button>
+    <button onclick="scaricaJSON()">⬇️ Esporta dati</button>
+  </section>
+
+<script>
+  // Nomi mesi in italiano
+  const nomiMesi = [
+    "Gennaio", "Febbraio", "Marzo", "Aprile", "Maggio", "Giugno",
+    "Luglio", "Agosto", "Settembre", "Ottobre", "Novembre", "Dicembre"
+  ];
+
+  // Carica dati da localStorage o crea oggetto vuoto
+  let consegne = JSON.parse(localStorage.getItem("consegne")) || {};
+
+  function aggiungiConsegna() {
+    const data = document.getElementById("data").value;
+    const pacchi = parseInt(document.getElementById("pacchi").value);
+
+    if (!data || isNaN(pacchi) || pacchi < 0) {
+      alert("Inserisci una data valida e un numero di pacchi >= 0");
+      return;
+    }
+
+    const meseKey = data.slice(0,7); // "YYYY-MM"
+
+    if (!consegne[meseKey]) consegne[meseKey] = {};
+    consegne[meseKey][data] = pacchi;
+
+    salvaDati();
+    aggiornaResoconto();
+
+    // Pulisci input
+    document.getElementById("data").value = "";
+    document.getElementById("pacchi").value = "";
+  }
+
+  function aggiornaResoconto() {
+    const container = document.getElementById("resoconto");
+    container.innerHTML = "";
+
+    const mesi = Object.keys(consegne).sort();
+
+    if (mesi.length === 0) {
+      container.innerHTML = "<p>Nessun dato da mostrare.</p>";
+      return;
+    }
+
+    mesi.forEach(meseKey => {
+      const [anno, meseStr] = meseKey.split("-");
+      const meseIndex = parseInt(meseStr, 10) - 1;
+      const nomeMese = nomiMesi[meseIndex] + " " + anno;
+
+      const giorni = Object.keys(consegne[meseKey]).sort();
+
+      let totalePacchi = 0;
+      giorni.forEach(data => totalePacchi += consegne[meseKey][data]);
+      const giorniLavorati = giorni.length;
+      const guadagno = giorniLavorati * 50;
+
+      let html = `<div class="mese-box">
+        <h2>${nomeMese}</h2>
+        <ul>`;
+
+      giorni.forEach(data => {
+        html += `<li><strong>${data}:</strong> ${consegne[meseKey][data]} pacchi</li>`;
+      });
+
+      html += `</ul>
+        <p class="totali">Totale pacchi: ${totalePacchi}</p>
+        <p class="totali">Giorni lavorati: ${giorniLavorati}</p>
+        <p class="totali">Guadagno: €${guadagno}</p>
+      </div>`;
+
+      container.innerHTML += html;
+    });
+  }
+
+  function salvaDati() {
+    localStorage.setItem("consegne", JSON.stringify(consegne));
+    alert("Dati salvati nel browser!");
+  }
+
+  function scaricaJSON() {
+    const dati = JSON.stringify(consegne, null, 2);
+    const blob = new Blob([dati], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "consegne.json";
+    a.click();
+
+    URL.revokeObjectURL(url);
+  }
+
+  // Aggiorna resoconto all’avvio
+  aggiornaResoconto();
+</script>
+
+</body>
+</html>
